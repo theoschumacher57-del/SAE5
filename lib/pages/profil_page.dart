@@ -1,13 +1,13 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'infos_perso_page.dart';
 import 'preferences_page.dart';
-import 'traductions.dart';
-
-
-const String tableProfils = 'profiles';
+import '../app/traductions.dart';
+import '../app/couleurs.dart';
+import '../outils/outils.dart';
+import '../widgets/barres.dart';
+import '../modeles/Profil.dart';
+import '../services/auth_service.dart';
+import '../services/profil_service.dart';
  
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -17,10 +17,11 @@ class ProfilePage extends StatefulWidget {
 }
  
 class _ProfilePageState extends State<ProfilePage> {
-  final _supabase = Supabase.instance.client;
+  final _profilService = ProfilService();
+  final _auth = AuthService();
  
   bool _chargement = true;
-  Map<String, dynamic>? _profil; // la ligne de la table pour cet utilisateur
+  Profil? _profil;
  
   @override
   void initState() {
@@ -30,20 +31,11 @@ class _ProfilePageState extends State<ProfilePage> {
  
   // Lit la ligne de l'utilisateur connecté dans la table
   Future<void> _chargerProfil() async {
-    final user = _supabase.auth.currentUser;
-    if (user == null) {
-      _chargement = false;
-      return;
-    }
     try {
-      final data = await _supabase
-          .from(tableProfils)
-          .select()
-          .eq('user_id', user.id)
-          .maybeSingle();
+      final profil = await _profilService.charger();
       if (!mounted) return;
       setState(() {
-        _profil = data;
+        _profil = profil;
         _chargement = false;
       });
     } catch (e) {
@@ -54,30 +46,15 @@ class _ProfilePageState extends State<ProfilePage> {
   }
  
   // "Prénom Nom", sinon le username, sinon un texte par défaut
-  String get _nomComplet {
-    final prenom = (_profil?['firstname'] ?? '').toString().trim();
-    final nom = (_profil?['name'] ?? '').toString().trim();
-    final complet = '$prenom $nom'.trim();
-    if (complet.isNotEmpty) return complet;
-    final username = (_profil?['username'] ?? '').toString().trim();
-    if (username.isNotEmpty) return username;
-    return tr(context, 'utilisateur_defaut');
-  }
+  String get _nomComplet => _profil?.nomComplet ?? tr(context, 'utilisateur_defaut');
 
   @override
   Widget build(BuildContext context) {
-    final email = _supabase.auth.currentUser?.email ?? '';
-    final estSombre = Theme.of(context).brightness == Brightness.dark;
+    final email = _auth.email;
+    final estSombre = context.estSombre;
     return Scaffold(
-      backgroundColor: estSombre ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-      appBar: AppBar(
-        title: const Text('ChronoDex', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        
-      ),
+      backgroundColor: estSombre ? Couleurs.fondSombre : Couleurs.fondClair,
+      appBar: barreTitre('ChronoDex'),
       
       body: Align(
         alignment: Alignment.topCenter,
@@ -91,7 +68,7 @@ class _ProfilePageState extends State<ProfilePage> {
             // Avatar & Email
             const CircleAvatar(
               radius: 45,
-              backgroundColor: Color(0xFF6366F1),
+              backgroundColor: Couleurs.indigo,
               child: Icon(Icons.person, size: 50, color: Colors.white),
             ),
             const SizedBox(height: 12),
@@ -132,7 +109,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 8),
             Container(
               decoration: BoxDecoration(
-                color: estSombre ?  const Color(0xFF1E293B) :  Colors.white,
+                color: estSombre ? Couleurs.carteSombre : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
@@ -145,7 +122,7 @@ class _ProfilePageState extends State<ProfilePage> {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.person_outline, color: Color(0xFF6366F1)),
+                    leading: const Icon(Icons.person_outline, color: Couleurs.indigo),
                     title: Text(tr(context,'infos_perso')),
                     trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
                     onTap: () async {
@@ -162,7 +139,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   ListTile(
-                    leading: const Icon(Icons.settings_outlined, color: Color(0xFF6366F1)),
+                    leading: const Icon(Icons.settings_outlined, color: Couleurs.indigo),
                     title: Text(tr(context,'preferences')),
                     trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
                     onTap: () {

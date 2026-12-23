@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-import 'profil_page.dart' show tableProfils;
-import 'traductions.dart';
+import '../app/traductions.dart';
+import '../app/couleurs.dart';
+import '../outils/outils.dart';
+import '../widgets/champ_formulaire.dart';
+import '../widgets/barres.dart';
+import '../modeles/Profil.dart';
+import '../services/auth_service.dart';
+import '../services/profil_service.dart';
 
 class InfosPersoPage extends StatefulWidget {
   const InfosPersoPage({super.key});
@@ -12,13 +17,16 @@ class InfosPersoPage extends StatefulWidget {
 }
 
 class _InfosPersoPageState extends State<InfosPersoPage> {
-  final _supabase = Supabase.instance.client;
+  final _profilService = ProfilService();
 
   final _usernameController = TextEditingController();
   final _nameController = TextEditingController();
   final _firstnameController = TextEditingController();
   final _nouveauMdpController = TextEditingController();
   final _confirmationMdpController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _auth = AuthService();
+
   DateTime? _birthdate;
 
   bool _chargement = true;
@@ -44,37 +52,29 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
     _firstnameController.dispose();
     _nouveauMdpController.dispose();
     _confirmationMdpController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
   // 1. Pré-remplir le formulaire avec les infos actuelles
   Future<void> _chargerInfos() async {
-    final user = _supabase.auth.currentUser;
-    if (user == null) {
-      _chargement = false;
-      return;
-    }
+    _emailController.text = _auth.email;
     try {
-      final data = await _supabase
-          .from(tableProfils)
-          .select()
-          .eq('user_id', user.id)
-          .maybeSingle();
-      if (data != null) {
-        _usernameController.text = data['username'] ?? '';
-        _nameController.text = data['name'] ?? '';
-        _firstnameController.text = data['firstname'] ?? '';
-        if (data['birthdate'] != null) {
-          _birthdate = DateTime.tryParse(data['birthdate']);
-        }
+      final profil = await _profilService.charger();
+      if (profil != null) {
+        _usernameController.text = profil.username;
+        _nameController.text = profil.nom;
+        _firstnameController.text = profil.prenom;
+        _birthdate = profil.dateNaissance;
       }
     } catch (e) {
       if (!mounted) return;
-      _afficherMessage('${tr(context, 'erreur_chargement')} : $e', Colors.red);
+      context.afficherErreur('${tr(context, 'erreur_chargement')} : $e');
     } finally {
       if (mounted) setState(() => _chargement = false);
     }
   }
+
 
   // 2. Enregistrer les modifications dans la table
   Future<void> _enregistrer() async {
@@ -91,30 +91,26 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
       return;
     }
 
-    final user = _supabase.auth.currentUser;
-    if (user == null) return;
-
     setState(() => _enregistrement = true);
     try {
-      final resultat = await _supabase.from(tableProfils).update({
-        'username': username,
-        'name': name,
-        'firstname': firstname,
-        'birthdate': _birthdate == null ? null : _formatDateBdd(_birthdate!),
-        'updated': DateTime.now().toIso8601String(),
-      }).eq('user_id', user.id).select();
+      final enregistre = await _profilService.enregistrer(Profil(
+        username: username,
+        nom: name,
+        prenom: firstname,
+        dateNaissance: _birthdate,
+      ));
       if (!mounted) return;
 
-      if (resultat.isEmpty) {
-        _afficherMessage(tr(context, 'profil_introuvable'), Colors.orange);
+      if (!enregistre) {
+        context.afficherMessage(tr(context, 'profil_introuvable'), couleur: Colors.orange);
         return;
       }
 
-      _afficherMessage(tr(context, 'infos_enregistrees'), Colors.green);
+      context.afficherSucces(tr(context, 'infos_enregistrees'));
       if (mounted) Navigator.pop(context); // retour à la page profil
     } catch (e) {
       if (!mounted) return;
-      _afficherMessage('${tr(context, 'erreur_enregistrement')} : $e', Colors.red);
+      context.afficherErreur('${tr(context, 'erreur_enregistrement')} : $e');
     } finally {
       if (mounted) setState(() => _enregistrement = false);
     }
@@ -145,18 +141,18 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
     // Envoi à Supabase
     setState(() => _changementMdp = true);
     try {
-      await _supabase.auth.updateUser(UserAttributes(password: nouveau));
+      await _auth.changerMotDePasse(nouveau);
 
       if (!mounted) return;
       _nouveauMdpController.clear();
       _confirmationMdpController.clear();
-      _afficherMessage(tr(context, 'mdp_change'), Colors.green);
+      context.afficherSucces(tr(context, 'mdp_change'));
     } on AuthException catch (e) {
       if (!mounted) return;
-      _afficherMessage('${tr(context, 'erreur_mdp')} : ${e.message}', Colors.red);
+      context.afficherErreur('${tr(context, 'erreur_mdp')} : ${e.message}');
     } catch (e) {
       if (!mounted) return;
-      _afficherMessage('${tr(context, 'erreur_mdp')} : $e', Colors.red);
+      context.afficherErreur('${tr(context, 'erreur_mdp')} : $e');
     } finally {
       if (mounted) setState(() => _changementMdp = false);
     }
@@ -176,77 +172,15 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
     if (date != null) setState(() => _birthdate = date);
   }
 
-  String _formatDateBdd(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  String _formatDateAffichage(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-  void _afficherMessage(String message, Color couleur) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: couleur),
-    );
-  }
-
-  InputDecoration _decoration({String? hintText, String? errorText}) {
-    final estSombre = Theme.of(context).brightness == Brightness.dark;
-    return InputDecoration(
-      hintText: hintText,
-      errorText: errorText,
-      filled: true,
-      fillColor: estSombre ? Color(0xFF1E293B) : Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: errorText != null ? Colors.red : Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(
-          color: errorText != null ? Colors.red : const Color(0xFF6366F1),
-          width: 2,
-        ),
-      ),
-    );
-  }
-
-  Widget _label(String texte) {
-    final estSombre = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        texte,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: estSombre ? Colors.white70 : Colors.black54,
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final email = _supabase.auth.currentUser?.email ?? '';
-    final estSombre = Theme.of(context).brightness == Brightness.dark;
+    final estSombre = context.estSombre;
 
     return Scaffold(
-      backgroundColor: estSombre ? Color(0xFF0F172A) : Color(0xFFF1F5F9),
-      appBar: AppBar(
-        title: Text(
-          tr(context, 'infos_perso'),
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
+      backgroundColor: estSombre ? Couleurs.fondSombre : Couleurs.fondClair,
+      appBar: barreTitre(tr(context, 'infos_perso')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -254,48 +188,42 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // E-mail : affiché mais non modifiable
-                  _label(tr(context, 'adresse_email')),
-                  TextField(
+                   // E-mail : affiché mais non modifiable
+                  ChampFormulaire(
+                    label: tr(context, 'adresse_email'),
+                    controller: _emailController,
                     enabled: false,
-                    controller: TextEditingController(text: email),
-                    decoration: _decoration(),
                   ),
-                  const SizedBox(height: 16),
-
-                  _label(tr(context, 'identifiant')),
-                  TextField(
+                  ChampFormulaire(
+                    label: tr(context, 'identifiant'),
                     controller: _usernameController,
-                    decoration: _decoration(errorText: _usernameError),
+                    errorText: _usernameError,
                   ),
-                  const SizedBox(height: 16),
-
-                  _label(tr(context, 'nom')),
-                  TextField(
+                  ChampFormulaire(
+                    label: tr(context, 'nom'),
                     controller: _nameController,
+                    hintText: 'Dupont',
+                    errorText: _nameError,
                     textCapitalization: TextCapitalization.words,
-                    decoration: _decoration(hintText: 'Dupont', errorText: _nameError),
                   ),
-                  const SizedBox(height: 16),
-
-                  	_label(tr(context, 'prenom')),
-                  TextField(
+                  ChampFormulaire(
+                    label: tr(context, 'prenom'),
                     controller: _firstnameController,
+                    hintText: 'Marie',
+                    errorText: _firstnameError,
                     textCapitalization: TextCapitalization.words,
-                    decoration: _decoration(hintText: 'Marie', errorText: _firstnameError),
                   ),
-                  const SizedBox(height: 16),
 
-                  _label(tr(context, 'date_naissance')),
+                  EtiquetteChamp(tr(context, 'date_naissance')),
                   InkWell(
                     onTap: _choisirDateNaissance,
                     borderRadius: BorderRadius.circular(10),
                     child: InputDecorator(
-                      decoration: _decoration().copyWith(
+                      decoration: decorationChamp(context).copyWith(
                         suffixIcon: const Icon(Icons.calendar_today, size: 20),
                       ),
                       child: Text(
-                        _birthdate == null ? tr(context, 'format_date') : _formatDateAffichage(_birthdate!),
+                        _birthdate == null ? tr(context, 'format_date') : _birthdate!.formatAffichage,
                         style: TextStyle(
                           fontSize: 16,
                           color: _birthdate == null ? Colors.grey[600] :(estSombre ? Colors.white : Colors.black87) ,
@@ -311,7 +239,7 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
                     child: ElevatedButton(
                       onPressed: _enregistrement ? null : _enregistrer,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Couleurs.indigo,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -345,21 +273,19 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
                   ),
                   const SizedBox(height: 16),
 
-                  _label(tr(context, 'nouveau_mdp')),
-                  TextField(
+                                    ChampFormulaire(
+                    label: tr(context, 'nouveau_mdp'),
                     controller: _nouveauMdpController,
+                    errorText: _nouveauMdpError,
                     obscureText: true,
-                    decoration: _decoration(errorText: _nouveauMdpError),
                   ),
-                  const SizedBox(height: 16),
-
-                  _label(tr(context, 'confirmer_mdp')),
-                  TextField(
+                  ChampFormulaire(
+                    label: tr(context, 'confirmer_mdp'),
                     controller: _confirmationMdpController,
+                    errorText: _confirmationMdpError,
                     obscureText: true,
-                    decoration: _decoration(errorText: _confirmationMdpError),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
 
                   SizedBox(
                     width: double.infinity,
@@ -367,8 +293,8 @@ class _InfosPersoPageState extends State<InfosPersoPage> {
                     child: OutlinedButton(
                       onPressed: _changementMdp ? null : _changerMotDePasse, 
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF6366F1),
-                        side: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                        foregroundColor: Couleurs.indigo,
+                        side: const BorderSide(color: Couleurs.indigo, width: 1.5),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),

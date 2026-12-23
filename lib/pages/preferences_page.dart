@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'theme_controller.dart';
-import 'langue_controller.dart';
-import 'traductions.dart';
+import '../app/theme_controller.dart';
+import '../app/langue_controller.dart';
+import '../app/traductions.dart';
+import '../app/couleurs.dart';
+import '../widgets/barres.dart';
 
 class PreferencesPage extends StatelessWidget{
     const PreferencesPage({super.key});
@@ -9,16 +11,7 @@ class PreferencesPage extends StatelessWidget{
     @override
     Widget build(BuildContext context){
         return Scaffold(
-            appBar: AppBar(
-                title: Text(
-                    tr(context, 'preferences'),
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-                centerTitle: true,
-                backgroundColor: const Color(0xFF1E293B),
-                elevation: 0,
-                iconTheme: const IconThemeData(color: Colors.white),
-            ),
+            appBar: barreTitre(tr(context, 'preferences')),
             body: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
@@ -30,7 +23,7 @@ class PreferencesPage extends StatelessWidget{
                             valueListenable: modeTheme, 
                             builder: (context, mode, child){
                                 return SwitchListTile(
-                                    secondary: const Icon(Icons.dark_mode_outlined, color:  Color(0xFF6366F1)),
+                                    secondary: const Icon(Icons.dark_mode_outlined, color:  Couleurs.indigo),
                                     title: Text(tr(context, 'mode_sombre')),
                                     value: mode == ThemeMode.dark,
                                     onChanged: (active){
@@ -46,7 +39,7 @@ class PreferencesPage extends StatelessWidget{
                             borderRadius: BorderRadius.circular(16),
                         ),
                         child: ListTile(
-                            leading: const Icon(Icons.language, color : Color(0xFF6366F1)),
+                            leading: const Icon(Icons.language, color : Couleurs.indigo),
                             title: Text(tr(context, 'langue')),
                             trailing: DropdownButton(
                                 value: langue.value,

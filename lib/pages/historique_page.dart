@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'traductions.dart';
+import '../app/traductions.dart';
+import '../app/couleurs.dart';
+import '../outils/outils.dart';
+import '../widgets/barres.dart';
+import '../modeles/scan.dart';
+import '../services/scan_service.dart';
 
 class HistoriquePage extends StatefulWidget{
   const HistoriquePage({super.key});
@@ -10,9 +14,9 @@ class HistoriquePage extends StatefulWidget{
 }
 
 class _HistoriquePageState extends State<HistoriquePage>{
-  final _supabase = Supabase.instance.client;
+  final _scanService = ScanService();
   bool _chargement = true;
-  List<Map<String, dynamic>> _scans = [];
+  List<Scan> _scans = [];
 
   @override
   void initState(){
@@ -20,74 +24,40 @@ class _HistoriquePageState extends State<HistoriquePage>{
     _chargerScan();
   }
 
-  Future<void> _chargerScan() async{
-    final user = _supabase.auth.currentUser;
-    if (user == null) {
-      _chargement = false;
-      return;
-    }
+  Future<void> _chargerScan() async {
     try {
-      final data = await _supabase
-        .from('history')
-        .select('*, marques(*)')
-        .eq('user_id', user.id)
-        .order('scanned_at', ascending: false);
+      final scans = await _scanService.charger();
       if (!mounted) return;
       setState(() {
-        _scans = data;
+        _scans = scans;
         _chargement = false;
       });
-    }catch(e){
+    } catch (e) {
       debugPrint('Erreur chargement historique : $e');
-      if(!mounted) return;
+      if (!mounted) return;
       setState(() => _chargement = false);
     }
   }
 
   // Supprime un scan : la ligne dans la base, puis sa photo
-  Future<void> _supprimerScan(Map<String, dynamic> scan) async {
+  Future<void> _supprimerScan(Scan scan) async {
     try {
-      // 1. Supprimer la ligne dans la table history
-      final supprimees = await _supabase
-          .from('history')
-          .delete()
-          .eq('id', scan['id'])
-          .select();
-      if (supprimees.isEmpty) {
-        throw Exception('aucune ligne supprimée');
-      }
-
-      // 2. Supprimer la photo dans le stockage
-      final imageUrl = scan['image_url'] as String?;
-      if (imageUrl != null) {
-        final chemin = imageUrl.split('/scans/').last;
-        await _supabase.storage.from('scans').remove([chemin]);
-      }
+       await _scanService.supprimer(scan);
 
       // 3. Retirer le scan de la liste affichée
       if (!mounted) return;
       setState(() {
-        _scans.removeWhere((s) => s['id'] == scan['id']);
+        _scans.removeWhere((s) => s.id == scan.id);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr(context, 'scan_supprime')),
-          backgroundColor: Colors.green,
-        ),
-      );
+      context.afficherSucces(tr(context, 'scan_supprime'));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${tr(context, 'erreur_suppression')} : $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      context.afficherErreur('${tr(context, 'erreur_suppression')} : $e');
     }
   }
 
   // Demande confirmation, puis supprime le scan si l'utilisateur accepte
-  Future<void> _confirmerSuppression(Map<String, dynamic> scan) async {
+  Future<void> _confirmerSuppression(Scan scan) async {
     final confirme = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -113,32 +83,23 @@ class _HistoriquePageState extends State<HistoriquePage>{
   }
 
   //Arrondis le score de confiance 
-  String _formatScore(dynamic score){
-    if (score == null) return tr(context, 'aucune');
-    return '${((score as num)*100).toStringAsFixed(1)} %';
-  }
-
-  String _formatDate(String? texte){
-    if (texte == null) return '';
-    final date = DateTime.tryParse(texte)?.toLocal();
-    if(date == null) return '';
-    String deux(int n) => n.toString().padLeft(2, '0');
-    return '${deux(date.day)}/${deux(date.month)}/${date.year} ${deux(date.hour)}:${deux(date.minute)}';
-  }
-
+  String _formatScore(double? score) {
+  if (score == null) return tr(context, 'aucune');
+  return '${(score * 100).toStringAsFixed(1)} %';
+}
   // Carré gris affiché quand il n'y a pas d'image
   Widget _imageVide(IconData icone){
     return Container(
       width: 60,
       height: 60,
-      color: const Color(0xFF2D3748),
+      color: Couleurs.texteFonce,
       child: Icon(icone, color: Colors.white),
     );
   }
 
     // Une ligne "titre ... 89.5 %" suivie d'une barre de progression
-  Widget _barreConfiance(String titre, dynamic score, bool estSombre) {
-    final valeur = score == null ? 0.0 : (score as num).toDouble();
+  Widget _barreConfiance(String titre, double? score, bool estSombre) {
+  final valeur = score ?? 0.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -166,7 +127,7 @@ class _HistoriquePageState extends State<HistoriquePage>{
           minHeight: 6,
           borderRadius: BorderRadius.circular(3),
           backgroundColor: estSombre ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          color: const Color(0xFF6C63FF),
+          color: Couleurs.violet,
         ),
       ],
     );
@@ -178,7 +139,7 @@ class _HistoriquePageState extends State<HistoriquePage>{
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: estSombre ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+          color: estSombre ? Couleurs.fondSombre : Couleurs.fondClair,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -207,16 +168,16 @@ class _HistoriquePageState extends State<HistoriquePage>{
   }
 
     // Ouvre le panneau de détail d'un scan
-  void _afficherDetail(Map<String, dynamic> scan) {
-    final marque = scan['marques'] as Map<String, dynamic>?;
-    final imageUrl = scan['image_url'] as String?;
-    final estSombre = Theme.of(context).brightness == Brightness.dark;
+  void _afficherDetail(Scan scan) {
+  final marque = scan.marque;
+  final imageUrl = scan.imageUrl;
+    final estSombre = context.estSombre;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 400),
-      backgroundColor: estSombre ? const Color(0xFF1E293B) : Colors.white,
+      backgroundColor: estSombre ? Couleurs.carteSombre : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -247,7 +208,7 @@ class _HistoriquePageState extends State<HistoriquePage>{
                     ? Container(
                         height: 180,
                         width: double.infinity,
-                        color: const Color(0xFF2D3748),
+                        color: Couleurs.texteFonce,
                         child: const Icon(Icons.watch, color: Colors.white, size: 48),
                       )
                     : Image.network(
@@ -264,7 +225,7 @@ class _HistoriquePageState extends State<HistoriquePage>{
                 children: [
                   Expanded(
                     child: Text(
-                      marque == null ? tr(context, 'marque_non_identifiee') : marque['nom'],
+                      marque == null ? tr(context, 'marque_non_identifiee') : marque.nom,
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -276,12 +237,12 @@ class _HistoriquePageState extends State<HistoriquePage>{
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6C63FF).withValues(alpha: 0.15),
+                        color: Couleurs.violet.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         tr(context, 'marque_reconnue'),
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF6C63FF)),
+                        style: const TextStyle(fontSize: 12, color: Couleurs.violet),
                       ),
                     ),
                 ],
@@ -290,16 +251,16 @@ class _HistoriquePageState extends State<HistoriquePage>{
 
               // La date du scan
               Text(
-                '${tr(context, 'scanne_le')} ${_formatDate(scan['scanned_at'])}',
+                '${tr(context, 'scanne_le')} ${scan.date?.formatAffichageHeure ?? ''}',
                 style: const TextStyle(fontSize: 13, color: Colors.grey),
               ),
               const SizedBox(height: 16),
 
               // Provisoire : remplacé par les barres à l'étape 3c
               // Les deux barres de confiance
-              _barreConfiance(tr(context, 'confiance_montre'), scan['score'], estSombre),
+              _barreConfiance(tr(context, 'confiance_montre'), scan.score, estSombre),
               const SizedBox(height: 12),
-              _barreConfiance(tr(context, 'confiance_marque'), scan['score_marque'], estSombre),
+              _barreConfiance(tr(context, 'confiance_marque'), scan.scoreMarque, estSombre),
 
               // Les informations sur la marque (seulement si elle est reconnue)
               if (marque != null) ...[
@@ -309,14 +270,14 @@ class _HistoriquePageState extends State<HistoriquePage>{
                     _caseInfo(
                       Icons.sell_outlined,
                       tr(context, 'prix_indicatif'),
-                      '${marque['prix_min']} € – ${marque['prix_max']} €',
+                      '${marque.prixMin} € – ${marque.prixMax} €',
                       estSombre,
                     ),
                     const SizedBox(width: 8),
                     _caseInfo(
                       Icons.calendar_today_outlined,
                       tr(context, 'creation'),
-                      '${marque['annee_creation']} · ${marque['pays']}',
+                      '${marque.anneeCreation} · ${marque.pays}',
                       estSombre,
                     ),
                   ],
@@ -331,7 +292,7 @@ class _HistoriquePageState extends State<HistoriquePage>{
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6C63FF),
+                    backgroundColor: Couleurs.violet,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -373,19 +334,10 @@ class _HistoriquePageState extends State<HistoriquePage>{
   }
   @override
   Widget build(BuildContext context){
-    final estSombre = Theme.of(context).brightness == Brightness.dark;
+    final estSombre = context.estSombre;
     return Scaffold(
-      backgroundColor: estSombre ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-      appBar: AppBar(
-        title: Text(
-          tr(context, 'historique'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
+      backgroundColor: estSombre ? Couleurs.fondSombre : Couleurs.fondClair,
+      appBar: barreTitre(tr(context, 'historique')),
 
       body: Align(
         alignment: Alignment.topCenter,
@@ -405,12 +357,12 @@ class _HistoriquePageState extends State<HistoriquePage>{
             itemCount: _scans.length,
             itemBuilder: (context, index){
               final scan = _scans[index];
-              final imageUrl = scan['image_url'] as String?;
+              final imageUrl = scan.imageUrl;
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: estSombre ? const Color(0xFF1E293B) : Colors.white,
+                  color: estSombre ? Couleurs.carteSombre : Colors.white,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: ListTile(
@@ -429,11 +381,11 @@ class _HistoriquePageState extends State<HistoriquePage>{
                       ),
                   ),
                   title: Text(
-                    scan['score'] == null
+                    scan.score == null
                       ? tr(context, 'aucune_detection')
                       : tr(context, 'montre_detectee'),
                   ),
-                  subtitle: Text('${tr(context, 'confiance')} : ${_formatScore(scan['score'])}\n${_formatDate(scan['scanned_at'])}'),
+                  subtitle: Text('${tr(context, 'confiance')} : ${_formatScore(scan.score)}\n${scan.date?.formatAffichageHeure ?? ''}'),
                   isThreeLine: true,
                   onTap: () => _afficherDetail(scan),
                 ),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'home_page.dart';
 import 'historique_page.dart';
-import 'traductions.dart';
+import '../app/traductions.dart';
+import '../app/couleurs.dart';
+import '../outils/outils.dart';
 
 class NavigationPage extends StatefulWidget {
   const NavigationPage({super.key});
@@ -17,9 +19,9 @@ class _NavigationPageState extends State<NavigationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final estSombre = Theme.of(context).brightness == Brightness.dark;
+    final estSombre = context.estSombre;
     return Scaffold(
-      backgroundColor: estSombre ? const Color(0xFF0F172A) : const Color(0xFFF5F6F8),
+      backgroundColor: estSombre ? Couleurs.fondSombre : Couleurs.fondClairAccueil,
       body: IndexedStack(
         index: _ongletActuel,
         children: [
@@ -36,7 +38,7 @@ class _NavigationPageState extends State<NavigationPage> {
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
               child: Container(
                 decoration: BoxDecoration(
-                  color: estSombre ? const Color(0xFF1E293B) : Colors.white,
+                  color: estSombre ? Couleurs.carteSombre : Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
@@ -58,9 +60,9 @@ class _NavigationPageState extends State<NavigationPage> {
                         _ongletActuel = index;
                       });
                     },
-                    backgroundColor: estSombre ? const Color(0xFF1E293B) : Colors.white,
+                    backgroundColor: estSombre ? Couleurs.carteSombre : Colors.white,
                     elevation: 0,
-                    selectedItemColor: estSombre ? Colors.white : const Color(0xFF2D3748),
+                    selectedItemColor: estSombre ? Colors.white : Couleurs.texteFonce,
                     unselectedItemColor: Colors.grey,
                     items: [
                       BottomNavigationBarItem(

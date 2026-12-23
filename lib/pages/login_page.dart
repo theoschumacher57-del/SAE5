@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:sae5/home_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'sign_page.dart';
-import 'theme_controller.dart';
+import '../app/theme_controller.dart';
 import 'navigation_page.dart';
+import '../app/couleurs.dart';
+import '../outils/outils.dart';
+import '../widgets/champ_formulaire.dart';
+import '../widgets/barres.dart';
+import '../widgets/bouton_principal.dart';
+import '../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -16,6 +21,7 @@ class _LoginPageState extends State<LoginPage> {
   // Contrôleurs pour récupérer l'e-mail et le mot de passe
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _auth = AuthService();
 
   bool _isLoading = false;
 
@@ -32,10 +38,7 @@ class _LoginPageState extends State<LoginPage> {
 
     // Vérifications de base
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez remplir tous les champs')),
-      );
-      return;
+      context.afficherMessage('Veuillez remplir tous les champs');    
     }
 
     setState(() {
@@ -44,18 +47,10 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       // Connexion avec Supabase Auth
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
+      await _auth.connexion(email, password);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Connexion réussie ! Bienvenue sur ChronoDex 🎉'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        context.afficherSucces('Connexion réussie ! Bienvenue sur ChronoDex 🎉');
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (context) => const NavigationPage()),
@@ -65,18 +60,11 @@ class _LoginPageState extends State<LoginPage> {
     } on AuthException catch(e) {
       debugPrint('Erreur de connexion : $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Informations de connexion incorrectes !'), backgroundColor: Colors.red),
-        );
+        context.afficherErreur('Informations de connexion incorrectes !');
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur inattendue : $error'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        context.afficherErreur('Erreur inattendue : $error');
       }
     } finally {
       if (mounted) {
@@ -89,23 +77,11 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    const TextStyle labelStyle = TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-      color: Color(0xFF4A5568),
-    );
     return Theme(
       data: themeClair, 
       child: Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF2D3748)),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+      appBar: barreRetour(context),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -134,83 +110,33 @@ class _LoginPageState extends State<LoginPage> {
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF2D3748),
+                        color: Couleurs.texteFonce,
                       ),
                     ),
                   ),
                   const SizedBox(height: 20),
 
                   // Champ Adresse Mail
-                  const Text('Adresse Mail', style: labelStyle),
-                  const SizedBox(height: 8),
-                  TextField(
+                  ChampFormulaire(
+                    label: 'Adresse Mail',
                     controller: _emailController,
-                    decoration: InputDecoration(
-                      hintText: 'exemple@gmail.com',
-                      hintStyle: TextStyle(color: Colors.grey[400]),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Colors.grey[300]!),
-                      ),
-                    ),
+                    hintText: 'exemple@gmail.com',
+                    keyboardType: TextInputType.emailAddress,
                   ),
-                  const SizedBox(height: 20),
 
                   // Champ Mot de passe
-                  const Text(
-                    'Mot de passe (8 caractères minimum)',
-                    style: labelStyle,
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
+                  ChampFormulaire(
+                    label: 'Mot de passe (8 caractères minimum)',
                     controller: _passwordController,
                     obscureText: true,
-                    decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Colors.grey[300]!),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Colors.grey[300]!),
-                      ),
-                    ),
                   ),
-                  const SizedBox(height: 20),
 
                   // Bouton Soumettre
-                  _isLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton(
-                            onPressed: _signIn, // 👈 Appel de la fonction de co
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6C63FF),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: const Text(
-                              'Soumettre',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
+                  BoutonPrincipal(
+                    texte: 'Soumettre',
+                    onPressed: _signIn,
+                    chargement: _isLoading,
+                  ),
                   const SizedBox(height: 20),
 
                   //Bloc vous n'avez pas encore de compte ?
@@ -235,7 +161,7 @@ class _LoginPageState extends State<LoginPage> {
                           child: const Text(
                             'Inscription',
                             style: TextStyle(
-                              color: Color(0xFF6C63FF),
+                              color: Couleurs.violet,
                               fontWeight: FontWeight.w600,
                               decoration: TextDecoration.underline,
                             ),

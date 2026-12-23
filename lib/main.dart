@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:sae5/app/couleurs.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_page.dart';
 import 'sign_page.dart';
-import 'theme_controller.dart';
+import '../app/theme_controller.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'langue_controller.dart';
+import '../app/langue_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/bouton_principal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -53,7 +55,7 @@ class MyApp extends StatelessWidget {
           theme: themeClair,
           darkTheme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF6C63FF),
+              seedColor: Couleurs.violet,
               brightness: Brightness.dark,
               ),
           ),
@@ -111,7 +113,7 @@ class LandingPage extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF2D3748),
+                          color: Couleurs.texteFonce,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -145,34 +147,14 @@ class LandingPage extends StatelessWidget {
                   // BLOC AVEC BOUTON
                   Column(
                     children: [
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const LoginPage(),
-                              ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF6C63FF),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: const Text(
-                            'Connexion',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                      BoutonPrincipal(
+                        texte: 'Connexion',
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const LoginPage()),
+                          );
+                        },
                       ),
 
                       const SizedBox(height: 16),
@@ -191,7 +173,7 @@ class LandingPage extends StatelessWidget {
                           },
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(
-                              color: Color(0xFF6C63FF),
+                              color: Couleurs.violet,
                               width: 1.5,
                             ),
                             shape: RoundedRectangleBorder(
@@ -203,7 +185,7 @@ class LandingPage extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF6C63FF),
+                              color: Couleurs.violet,
                             ),
                           ),
                         ),
