@@ -19,6 +19,8 @@ jobs:
 
       - run: flutter pub get
 
+      - run: flutter test --coverage
+
       - uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

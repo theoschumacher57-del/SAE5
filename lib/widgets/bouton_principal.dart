@@ -5,19 +5,21 @@ class BoutonPrincipal extends StatelessWidget {
   final String texte;
   final VoidCallback? onPressed;
   final bool chargement;
+  final double hauteur;
 
   const BoutonPrincipal({
     super.key,
     required this.texte,
     required this.onPressed,
     this.chargement = false,
+    this.hauteur = 50,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 50,
+      height: hauteur,
       child: ElevatedButton(
         onPressed: chargement ? null : onPressed,
         style: ElevatedButton.styleFrom(

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:sae5/app/couleurs.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'login_page.dart';
-import 'sign_page.dart';
+import 'pages/login_page.dart';
+import 'pages/sign_page.dart';
 import '../app/theme_controller.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import '../app/langue_controller.dart';
+import 'app/langue_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../widgets/bouton_principal.dart';
+import 'widgets/bouton_principal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

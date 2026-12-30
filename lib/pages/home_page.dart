@@ -42,7 +42,7 @@ class _HomePageState extends State<HomePage> {
     try {
       await _detecteur.charger();
       if (mounted) {
-        setState(() => _modelStatus = 'Détecteur et classifieur de marques prêts');
+        setState(() => _modelStatus = '');
       }
     } catch (e) {
       if (mounted) {
@@ -257,18 +257,19 @@ class _HomePageState extends State<HomePage> {
 
                   const SizedBox(height: 24),
 
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      _modelStatus,
-                      style: TextStyle(
-                        color: _modelStatus.startsWith('Erreur')
-                            ? Colors.red
-                            : Couleurs.texteFonce,
-                        fontWeight: FontWeight.w600,
+                  if (_modelStatus.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _modelStatus,
+                        style: TextStyle(
+                          color: _modelStatus.startsWith('Erreur')
+                              ? Colors.red
+                              : Couleurs.texteFonce,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
                   if (_isAnalyzing) ...[
                     const SizedBox(height: 8),
                     const LinearProgressIndicator(),
@@ -282,7 +283,22 @@ class _HomePageState extends State<HomePage> {
                         color: estSombre ? Couleurs.carteSombre : Colors.white,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: SelectableText(_inferenceResult!),
+                      child: ExpansionTile(
+                        initiallyExpanded: true,
+                        shape: const Border(),
+                        collapsedShape: const Border(),
+                        title: Text(
+                          tr(context, 'infos_scan'),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: SelectableText(_inferenceResult!),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
 
@@ -324,6 +340,7 @@ class _HomePageState extends State<HomePage> {
                   BoutonPrincipal(
                     texte: tr(context, 'appareil_photo'),
                     onPressed: _isAnalyzing ? null : _pickImageFromCamera,
+                    hauteur: 44,
                   ),
                   const SizedBox(height: 12),
 
@@ -331,7 +348,9 @@ class _HomePageState extends State<HomePage> {
                   BoutonPrincipal(
                     texte: tr(context, 'importer_image'),
                     onPressed: _isAnalyzing ? null : _pickImageFromGallery,
+                    hauteur: 44,
                   ),
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
